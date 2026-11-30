@@ -89,3 +89,7 @@ measured cylinder-wake plots and animations. The paired media and source hashes
 are in `public/media/lecture_06/`.
 
 Open the deck directly in Firefox, or serve this folder locally. The GitHub Pages URL is https://andreweiner.github.io/ml-cfd-slides/coherent_structures.html.
+
+## Reduced-order modeling
+
+[Lecture slides](https://andreweiner.github.io/ml-cfd-slides/reduced_order_modeling.html)
