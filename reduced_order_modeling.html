@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Reduced-order modeling — Machine Learning in Fluid Mechanics</title>
-  <meta name="description" content="Reduced-order models and POD with interpolation for steady airfoil flow">
+  <meta name="description" content="Reduced-order models for steady airfoil flow and dynamic mode decomposition of transonic shock buffet">
   <meta name="author" content="Andre Weiner">
   <link rel="license" href="https://creativecommons.org/licenses/by/4.0/">
   <link rel="stylesheet" href="public/libs/reveal/6.0.2/reset.css">
@@ -100,7 +100,40 @@
 
 <section id="time-dependent">
   <section id="time-dependent-models" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
-    <h2>Time-dependent reduced-order models</h2>
+    <h2>Dynamic mode decomposition</h2>
+  </section>
+  <section id="snapshot-pairs" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>A one-step fit to snapshot pairs</h2>
+  </section>
+  <section id="dmd-subspace" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>When can we evolve the state in a plane?</h2>
+    <video data-autoplay controls loop muted playsinline preload="metadata" src="public/media/reduced_order_modeling/rom-plane-dark.mp4" poster="public/media/reduced_order_modeling/rom-plane-dark.png" aria-label="A circular trajectory in a tilted plane and its two reduced coordinates" style="position:absolute;left:3%;width:94%;top:114px;height:520px;max-width:none;max-height:none;object-fit:contain;margin:0"></video>
+  </section>
+  <section id="dmd-fit" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Fitting the operator in POD coordinates</h2>
+  </section>
+  <section id="dmd-rollout" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>From a one-step map to a modal rollout</h2>
+  </section>
+  <section id="dmd-growth" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Eigenvalue magnitude and growth</h2>
+    <img class="lecture-figure" src="public/media/reduced_order_modeling/rom-dmd-spectrum-dark.svg" alt="Three discrete eigenvalues at the same angle produce decay, neutral oscillation and growth." style="position:absolute;left:3%;width:94%;top:114px;height:520px;max-width:none;max-height:none;object-fit:contain;margin:0">
+  </section>
+  <section id="dmd-frequency" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Eigenvalue angle and frequency</h2>
+    <img class="lecture-figure" src="public/media/reduced_order_modeling/rom-dmd-frequency-dark.svg" alt="Three angles on the unit circle produce different frequencies at the same growth rate." style="position:absolute;left:3%;width:94%;top:114px;height:520px;max-width:none;max-height:none;object-fit:contain;margin:0">
+  </section>
+  <section id="shock-buffet" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Transonic shock buffet on the OAT15A airfoil</h2>
+    <video data-autoplay controls loop muted playsinline preload="metadata" src="public/media/reduced_order_modeling/oat-dmd-airfoil-record-dark.mp4" poster="public/media/reduced_order_modeling/oat-dmd-airfoil-record-dark.png" aria-label="Recorded streamwise and transverse velocities on the airfoil" style="position:absolute;left:3%;width:94%;top:114px;height:520px;max-width:none;max-height:none;object-fit:contain;margin:0"></video>
+  </section>
+  <section id="buffet-spectrum" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>The buffet frequency and its harmonics</h2>
+    <img class="lecture-figure" src="public/media/reduced_order_modeling/oat-dmd-strouhal-spectrum-dark.png" alt="Discrete eigenvalues, modal amplitudes and growth rates for the velocity fit." style="position:absolute;left:3%;width:94%;top:114px;height:520px;max-width:none;max-height:none;object-fit:contain;margin:0">
+  </section>
+  <section id="buffet-modes" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Where do the buffet modes appear?</h2>
+    <img class="lecture-figure" src="public/media/reduced_order_modeling/oat-dmd-airfoil-modes-strouhal-components-dark.png" alt="Real streamwise and transverse components of the three leading oscillatory modes." style="position:absolute;left:3%;width:94%;top:114px;height:520px;max-width:none;max-height:none;object-fit:contain;margin:0">
   </section>
 </section>
 
@@ -116,6 +149,12 @@
   <div data-card-id="ml-rom-08" data-flashcard><div data-question>How many coefficients describe the three predicted fields at rank two?</div><div data-solution>Two. Each joint mode contains a spatial block for each of the three fields.</div></div>
   <div data-card-id="ml-rom-09" data-flashcard><div data-question>How can we test an interpolant before using the five-degree case?</div><div data-solution>Omit an interior training angle, refit the mean, basis and predictor, then compare the omitted CFD field with its prediction.</div></div>
   <div data-card-id="ml-rom-10" data-flashcard><div data-question>What two approximations contribute to field prediction error?</div><div data-solution>Truncation removes the part outside the retained basis. Interpolation introduces error within that basis. Their squared errors add in the joint volume-weighted norm.</div></div>
+  <div data-card-id="ml-rom-11" data-flashcard><div data-question>Why does snapshot order matter to DMD?</div><div data-solution>Its training pairs connect each state to the next. Shuffling changes these pairs, even though it preserves the covariance used by POD.</div></div>
+  <div data-card-id="ml-rom-12" data-flashcard><div data-question>What do X and Y contain in the one-step fit?</div><div data-solution>X contains all snapshots except the last. Y contains their successors in the same column order. The fit minimizes the sum of squared one-step errors.</div></div>
+  <div data-card-id="ml-rom-13" data-flashcard><div data-question>When can a reduced linear map reproduce the full linear evolution exactly?</div><div data-solution>The initial state must lie in the retained subspace, and the full operator must map that subspace into itself.</div></div>
+  <div data-card-id="ml-rom-14" data-flashcard><div data-question>How do the eigenvalues advance a DMD rollout?</div><div data-solution>For a diagonalizable reduced map, mode j contributes its spatial pattern multiplied by its initial amplitude and the nth power of its eigenvalue after n steps.</div></div>
+  <div data-card-id="ml-rom-15" data-flashcard><div data-question>What do the radius and angle of a discrete eigenvalue tell us?</div><div data-solution>The radius multiplies the modal magnitude each step. The angle gives the phase advance in radians per step. Dividing it by 2π times the sampling interval gives the signed frequency on the principal branch.</div></div>
+  <div data-card-id="ml-rom-16" data-flashcard><div data-question>What suggests a harmonic family in the buffet spectrum?</div><div data-solution>The leading positive-frequency peaks occur at chord-based Strouhal numbers 0.0606, 0.1213 and 0.1832, near the ratio 1 : 2 : 3. Their spatial modes show where each oscillation appears.</div></div>
 </section>
 </div></div>
 <script src="public/libs/reveal/6.0.2/reveal.js"></script>
