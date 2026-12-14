@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bayesian optimization — Machine Learning in Fluid Mechanics</title>
+  <meta name="description" content="Gaussian process regression and expected improvement">
+  <meta name="author" content="Andre Weiner">
+  <link rel="license" href="https://creativecommons.org/licenses/by/4.0/">
+  <link rel="stylesheet" href="public/libs/reveal/6.0.2/reset.css">
+  <link rel="stylesheet" href="public/libs/reveal/6.0.2/reveal.css">
+  <link rel="stylesheet" href="css/ml-lecture-02-theme.css">
+  <link rel="stylesheet" href="css/lecture.css">
+  <link rel="stylesheet" href="css/ml-intro.css">
+  <link rel="stylesheet" href="plugin/ink/v0.3.9/ink.css">
+  
+<style>
+.reveal .slides section[data-rwe-canvas] {
+  --rwe-canvas-width: 960px;
+  --rwe-canvas-height: 700px;
+}
+
+.reveal .work-slide h2 { font-size: 39px; }
+
+/* Annotations for this lecture only. */
+.reveal .work-slide:not(.review-slide) h2 { font-size:37px; top:10px; height:92px }
+.reveal .bo-note, .reveal .bo-steps { position:absolute; left:36px; width:888px; box-sizing:border-box; font-size:25px; line-height:1.35; }
+.reveal .bo-note { bottom:66px; padding:13px 0 0; border-top:1px solid #505050; }
+.reveal .bo-steps { top:110px; height:515px; display:flex; flex-direction:column; justify-content:space-evenly; }
+.reveal .bo-steps > div { display:grid; grid-template-columns:187px 1fr; align-items:center; text-align:left; gap:16px; }
+.reveal .bo-steps .bo-result { border-top:1px solid #505050; padding-top:18px }
+.reveal .bo-steps b, .reveal .bo-note b { color:#56b4f4; font-weight:600 }
+.reveal .bo-steps b { font-size:23px; line-height:1.2 }
+.reveal .bo-steps .katex, .reveal .bo-note .katex { font-size:1.06em }
+.reveal .bo-steps .bo-wide { display:block; text-align:center; }
+.reveal .bo-steps .bo-flow { display:flex; justify-content:center; gap:16px; font-size:24px; }
+.reveal .bo-flow span { border-bottom:2px solid #1f77b4; padding:4px 0; }
+.reveal .bo-steps .bo-compact { font-size:23px; }
+</style>
+
+<script defer src="public/plausible.js"></script>
+<link data-rwe-runtime rel="stylesheet" href="editor-assets/rwe-655f8fe933e4.css">
+  <link rel="stylesheet" href="plugin/flashcards/v0.1.2/flashcards.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+<section class="title-slide" id="title" data-rwe-canvas="true" data-rwe-canvas-height="700" data-rwe-canvas-width="960" style="width:960px;height:700px;padding:0">
+  <h1 style="position:absolute;left:0;top:85px;width:100%;margin:0">Machine Learning<br>in Fluid Mechanics</h1>
+  <h2 style="position:absolute;left:0;top:230px;width:100%;margin:0">Bayesian optimization</h2>
+  <div style="position:absolute;top:278px;width:100%;font-size:23px;line-height:1.26;color:#56b4f4">A Gaussian process estimates cost and uncertainty.<br>An acquisition function uses both to choose the next simulation.</div>
+  <p style="position:absolute;left:0;top:357px;width:100%;margin:0">Andre Weiner</p>
+  <small style="position:absolute;left:0;top:397px;width:100%;margin:0">Chair of Fluid Mechanics</small>
+  <img class="university-logo" src="images/logos/TUD_white_new.svg" alt="TU Dresden" style="position:absolute;left:180px;top:432px;width:600px;height:200px;margin:0">
+</section>
+
+<section id="gaussian-distributions">
+  <section id="intervals" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Credible intervals</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-credible-dark.svg" alt="Gaussian posterior with the central 95% credible interval shaded in blue." style="top:103px;height:427px">
+    <div class="bo-note">\(X\sim\mathcal N(\mu,\sigma^2)\qquad \mu=\mathbb E[X]\qquad \sigma^2=\mathbb E[(X-\mu)^2]\)<br>The shaded interval contains 95% of the posterior probability.</div>
+  </section>
+  <section id="population" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Which person is less likely to be encountered?</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-population-dark.svg" alt="Euclidean and Mahalanobis distances over the same synthetic population." style="top:103px;height:465px">
+    <div class="bo-note">\(d_E=\lVert\mathbf x-\boldsymbol\mu\rVert_2\) &nbsp; · &nbsp; B is closer to the mean. Why is B less likely?</div>
+  </section>
+  <section id="distance" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>From principal axes to Mahalanobis distance</h2>
+    <div class="bo-steps">
+      <div class="bo-wide">
+        <svg width="640" height="96" viewBox="0 0 640 96" role="img" aria-label="A tilted covariance ellipse becomes axis aligned after rotation and circular after rescaling.">
+          <g stroke="currentColor" stroke-opacity=".48" fill="none" stroke-width="1.3">
+            <path d="M22 48h116 M80 3v90 M262 48h116 M320 3v90 M502 48h116 M560 3v90"/>
+          </g>
+          <g stroke="#1f77b4" stroke-width="3" fill="#1f77b4" fill-opacity=".18">
+            <ellipse cx="80" cy="48" rx="50" ry="18" transform="rotate(-32 80 48)"/>
+            <ellipse cx="320" cy="48" rx="50" ry="18"/>
+            <circle cx="560" cy="48" r="30"/>
+          </g>
+          <path d="M165 48h70m-10 -9 10 9 -10 9 M405 48h70m-10 -9 10 9 -10 9" stroke="#ff7f0e" stroke-width="2.5" fill="none"/>
+        </svg>
+      </div>
+      <div><b>Center</b><span>\(\boldsymbol\delta=\mathbf x-\boldsymbol\mu,\qquad \boldsymbol\Sigma=\mathbf Q\boldsymbol\Lambda\mathbf Q^\top\)</span></div>
+      <div><b>Rotate</b><span>\(\mathbf y=\mathbf Q^\top\boldsymbol\delta\) &nbsp; along the principal axes</span></div>
+      <div><b>Rescale</b><span>\(z_i=\dfrac{y_i}{\sqrt{\lambda_i}}\) &nbsp; for each variance \(\lambda_i&gt;0\)</span></div>
+      <div class="bo-result"><b>Squared distance</b><span>\(\begin{aligned} d_M^2&=\mathbf z^\top\mathbf z=\sum_i y_i^2/\lambda_i\\ &=\boldsymbol\delta^\top\mathbf Q\boldsymbol\Lambda^{-1}\mathbf Q^\top\boldsymbol\delta\\ &=\boldsymbol\delta^\top\boldsymbol\Sigma^{-1}\boldsymbol\delta \end{aligned}\)</span></div>
+      <div class="bo-wide">\(d_M(\mathrm A)=2.05\qquad d_M(\mathrm B)=4.27\) &nbsp; · &nbsp; B has lower local density.</div>
+    </div>
+  </section>
+  <section id="shapes" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Mean and covariance</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-shapes-dark.svg" alt="Joint Gaussian density for four choices of mean and covariance." style="top:103px;height:427px">
+    <div class="bo-note">\(\mathbf X\sim\mathcal N(\boldsymbol\mu,\boldsymbol\Sigma)\qquad\Sigma_{ij}=\mathbb E[(X_i-\mu_i)(X_j-\mu_j)]\)<br>The diagonal gives the variances. The off-diagonal entries give the covariances.</div>
+  </section>
+</section>
+
+<section id="conditioning">
+  <section id="slices" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Conditioning as a slice</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-slices-dark.svg" alt="Horizontal and vertical slices with their normalized conditional densities." style="top:103px;height:391px">
+    <div class="bo-note">For a vertical slice at \(X_1=t\), the conditional density is<br>\(\displaystyle p(x_2\mid t)=\frac{p(t,x_2)}{\int_{-\infty}^{\infty}p(t,s)\,\mathrm ds}\).</div>
+  </section>
+  <section id="bars2" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Two variables and one observation</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-bars2-dark.svg" alt="The same observations and conditional distributions in parallel coordinates." style="top:103px;height:427px">
+    <div class="bo-note"><b>Exact observation</b> &nbsp; The red point fixes one variable.<br>The other bar shows the conditional mean \(\pm\,1.96\) standard deviations.</div>
+  </section>
+  <section id="posterior" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Conditioning a Gaussian vector</h2>
+    <div class="bo-steps">
+      <div><b>Observed \(o\)<br>Unknown \(u\)</b><span>\(\begin{pmatrix}\mathbf X_o\\\mathbf X_u\end{pmatrix}\sim\mathcal N\!\left(\begin{pmatrix}\boldsymbol\mu_o\\\boldsymbol\mu_u\end{pmatrix},\begin{pmatrix}\boldsymbol\Sigma_{oo}&\boldsymbol\Sigma_{ou}\\\boldsymbol\Sigma_{uo}&\boldsymbol\Sigma_{uu}\end{pmatrix}\right)\)</span></div>
+      <div><b>Residual</b><span>\(\mathbf R=\mathbf X_u-\boldsymbol\mu_u-\mathbf A(\mathbf X_o-\boldsymbol\mu_o)\)</span></div>
+      <div><b>Zero covariance</b><span>\(\operatorname{Cov}(\mathbf R,\mathbf X_o)=\boldsymbol\Sigma_{uo}-\mathbf A\boldsymbol\Sigma_{oo}=\mathbf 0\)</span></div>
+      <div><b>Linear prediction</b><span>\(\mathbf A=\boldsymbol\Sigma_{uo}\boldsymbol\Sigma_{oo}^{-1}\)</span></div>
+      <div class="bo-wide">For jointly Gaussian variables, zero cross-covariance implies independence.</div>
+      <div class="bo-result"><b>Posterior mean</b><span>\(\boldsymbol\mu_{u\mid o}=\boldsymbol\mu_u+\mathbf A(\mathbf x_o-\boldsymbol\mu_o)\)</span></div>
+      <div><b>Posterior covariance</b><span>\(\boldsymbol\Sigma_{u\mid o}=\boldsymbol\Sigma_{uu}-\mathbf A\boldsymbol\Sigma_{ou}\)</span></div>
+    </div>
+  </section>
+  <section id="bars5" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>What changes when the second entry is one?</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-bars5-dark.svg" alt="Identical prior marginals and two posterior updates after fixing the second entry to one." style="top:103px;height:427px">
+    <div class="bo-note">The independent case leaves the four unobserved variables unchanged.<br>Observing \(-1\) reverses the shifts. The bar lengths stay the same.</div>
+  </section>
+</section>
+
+<section id="gaussian-processes">
+  <section id="kernels" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Gaussian process kernels</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-kernels-dark.svg" alt="Squared exponential covariance for different length scales and amplitudes." style="top:103px;height:391px">
+    <div class="bo-note">\(f\sim\mathcal{GP}(m,k)\qquad k(x,x^\prime)=s_f^2\exp\!\left(-\frac{(x-x^\prime)^2}{2\ell^2}\right)\)<br>The length scale \(\ell\) controls how quickly correlation decays. The prior variance is \(s_f^2\).</div>
+  </section>
+  <section id="process" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>From five to 200 prediction locations</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-process-dark.svg" alt="The same posterior evaluated at five and at 200 locations." style="top:103px;height:427px">
+    <div class="bo-note">Every finite set of function values has a joint Gaussian distribution.<br>The same observations inform both prediction grids.</div>
+  </section>
+  <section id="sensitivity" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Length scale and prior standard deviation</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-sensitivity-dark.svg" alt="Effect of length scale and prior amplitude at 200 prediction locations." style="top:103px;height:427px">
+    <div class="bo-note"><b>Non-parametric</b> &nbsp; Model complexity can grow with the data.<br><b>Probabilistic</b> &nbsp; Predictions have a distribution. Dense factorization costs \(\mathcal O(N^3)\).</div>
+  </section>
+</section>
+
+<section id="cylinder-design">
+  <section id="rotation" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Oscillatory rotation of a cylinder</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-rotation-dark.svg" alt="Parabolic inlet flow past a cylinder at peak counterclockwise and clockwise angular velocities, aligned with the two extrema of a sinusoidal cycle." style="top:103px;height:391px">
+    <div class="bo-note">\(\omega(t)=\omega_{\max}\sin(2\pi ft)\qquad A=\dfrac{\omega_{\max}D}{2U_{\rm ref}}\qquad St=\dfrac{fD}{U_{\rm ref}}\)<br>\(Re=100\) &nbsp; · &nbsp; Mean inlet speed \(U_{\rm ref}=1\,\mathrm{m/s}\) &nbsp; · &nbsp; Natural shedding \(St_s\approx0.276\)</div>
+  </section>
+  <section id="histories" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>How does cylinder rotation affect lift and drag?</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-histories-dark.svg" alt="Lift and drag for the stationary cylinder and two random forcing settings." style="top:103px;height:427px">
+    <div class="bo-note">Dashed lines mark time means. For lift and drag, \(\Delta C_i=\max(C_i)-\min(C_i)\).<br>Can large lift fluctuations coexist with a near-zero mean?</div>
+  </section>
+  <section id="regression" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>From amplitude and frequency to cost</h2>
+    <div class="bo-steps">
+      <div><b>Inputs</b><span>\(\mathbf x=(A,St)^\top\in\mathcal X=[0,3.5]\times[0,1.4]\)</span></div>
+      <div><b>Cost</b><span>\(J(\mathbf x)=\overline{C_D}+4\lvert\overline{C_L}\rvert+0.70\,\Delta C_D+0.07\,\Delta C_L\)</span></div>
+      <div><b>Goal</b><span>\(\mathbf x^\star\in\underset{\mathbf x\in\mathcal X}{\operatorname{arg\,min}}\,J(\mathbf x)\)</span></div>
+      <div class="bo-result"><b>Two length scales</b><span>\(\displaystyle r_{ij}^2=\frac{(A_i-A_j)^2}{\ell_A^2}+\frac{(St_i-St_j)^2}{\ell_{St}^2}\)</span></div>
+      <div><b>Covariance</b><span>\(K_{ij}=s_f^2\exp(-r_{ij}^2/2)\)</span></div>
+      <div class="bo-flow"><span>Initial data</span> → <span>GP posterior</span> → <span>Acquisition</span> → <span>CFD evaluation</span></div>
+      <div class="bo-wide bo-compact">Each new cost updates the GP before the next proposal.</div>
+    </div>
+  </section>
+</section>
+
+<section id="acquisitions">
+  <section id="ei" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Probability of improvement and expected improvement</h2>
+    <div class="bo-steps">
+      <div class="bo-wide">\(Y\mid\mathcal D\sim\mathcal N(m,s^2),\qquad b=\min_i J(\mathbf x_i),\qquad z=\dfrac{b-\xi-m}{s}\)</div>
+      <div class="bo-wide bo-compact">The best observed cost is \(b\). The improvement margin is \(\xi\ge0\). Here \(s&gt;0\).</div>
+      <div><b>Maximize PI</b><span>\(\mathrm{PI}(\mathbf x)=\Pr(Y&lt;b-\xi\mid\mathcal D)=\Phi(z)\)</span></div>
+      <div class="bo-result"><b>Maximize EI</b><span>\(\begin{aligned}\mathrm{EI}(\mathbf x)&=\mathbb E[\max(0,b-\xi-Y)\mid\mathcal D]\\&=\int_{-\infty}^{z}(b-\xi-m-st)\phi(t)\,\mathrm dt\\&=(b-\xi-m)\Phi(z)+s\phi(z)\end{aligned}\)</span></div>
+      <div class="bo-wide bo-compact">\(\Phi\) and \(\phi\) are the standard normal cumulative distribution and density.</div>
+      <div class="bo-result"><b>Minimize LCB</b><span>\(\mathrm{LCB}(\mathbf x)=m-\kappa s\qquad(\kappa\ge0)\)</span></div>
+    </div>
+  </section>
+  <section id="acquisition" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>What counts as an improvement?</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-acquisition-dark.svg" alt="Probability mass, improvement weighted by density and the lower confidence bound." style="top:103px;height:427px">
+    <div class="bo-note"><b>PI</b> measures probability. &nbsp; <b>EI</b> also weights the size of the gain.<br>A larger \(\kappa\) makes regions of high uncertainty more attractive under <b>LCB</b>.</div>
+  </section>
+  <section id="policies" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Three ways to choose one setting</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-policies-dark.svg" alt="Three acquisition functions over dimensionless cylinder settings after eight simulations." style="top:103px;height:427px">
+    <div class="bo-note">\(\xi=0.002\) for PI and EI &nbsp; · &nbsp; \(\kappa=2\) for LCB &nbsp; · &nbsp; Dashed line at \(St_s\approx0.276\)<br>Each star marks the preferred setting on the same grid after eight simulations.</div>
+  </section>
+</section>
+
+<section id="sequential-search">
+  <section id="summary" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Trial 9 after eight initial simulations</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-summary-dark.svg" alt="Posterior mean, uncertainty and expected improvement after the initial design." style="top:103px;height:427px">
+    <div class="bo-note"><b>Trial 9</b> &nbsp; \((A,St)=(2.0693,0.9641)\) &nbsp; · &nbsp; The same star appears in all three panels.<br>BoTorch optimizes a smooth estimate of log EI continuously over both inputs.</div>
+  </section>
+  <section id="update" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Trial 10 after the first update</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-update-dark.svg" alt="After trial 9 the updated posterior gives a single proposal for trial 10." style="top:103px;height:427px">
+    <div class="bo-note">Trial 9 gave \(J=3.2193\). Its star becomes an observation.<br><b>Trial 10</b> &nbsp; The updated model proposes \((A,St)=(1.6621,0.7745)\).</div>
+  </section>
+  <section id="search" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>From the prior to 20 simulations</h2>
+    <video class="lecture-figure" data-autoplay controls muted loop playsinline preload="metadata" style="top:103px;height:427px" src="images/bayesian_optimization/bo-search-dark.mp4" aria-label="Sequential cylinder optimization from prior to 20 simulations"></video>
+    <div class="bo-note"><b>Eight initial simulations</b> &nbsp; followed by twelve proposals, one at a time.<br>This replay fixes the kernel. New searches fit it by maximum marginal likelihood.</div>
+  </section>
+  <section id="cost-history" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>How did the best cost change?</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-history-dark.svg" alt="Best cost after each update and the evaluated settings. The star marks the lowest cost." style="top:103px;height:427px">
+    <div class="bo-note">\(b_n=\min_{1\le i\le n}J(\mathbf x_i)\) &nbsp; · &nbsp; The best cost falls from \(3.1150\) to \(3.0615\).<br>Trial 16 gives the lowest cost. Trial 15 gives the lowest mean drag.</div>
+  </section>
+  <section id="landscape" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Measured and predicted costs</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-landscape-dark.svg" alt="Twenty evaluated costs and the final Gaussian process estimate of the cost landscape." style="top:103px;height:427px">
+    <div class="bo-note"><b>Best observed</b> &nbsp; \((3.0960,1.0482)\) &nbsp; · &nbsp; <b>Grid prediction</b> &nbsp; \((2.94,1.036)\)<br>The predicted minimum lies at an untested setting. Bright colors indicate low cost.</div>
+  </section>
+  <section id="comparison" class="work-slide" data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+    <h2>Stationary cylinder and best observed setting</h2>
+    <img class="lecture-figure" src="images/bayesian_optimization/bo-comparison-dark.svg" alt="Lift and drag during the final second for the stationary cylinder and the lowest-cost BoTorch setting." style="top:103px;height:427px">
+    <div class="bo-note">Mean drag falls by <b>8.99%</b> over \(20&lt;t\le25\,\mathrm{s}\) in the longer runs.<br>How could we check whether a better setting exists?</div>
+  </section>
+</section>
+
+<section class="work-slide review-slide" id="bo-review" data-flashcards data-rwe-canvas="true" data-rwe-canvas-width="960" data-rwe-canvas-height="700">
+  <h2>Review questions</h2>
+  <div data-card-id="ml-bo-01" data-flashcard><div data-question>What does a 95% credible interval tell us?</div><div data-solution>Given the data and model, the interval contains 95% of the posterior probability for the quantity.</div></div>
+  <div data-card-id="ml-bo-02" data-flashcard><div data-question>Why can the closer person be less likely?</div><div data-solution>An offset across a narrow cloud can span more standard deviations than a larger offset along its long axis.</div></div>
+  <div data-card-id="ml-bo-03" data-flashcard><div data-question>How do we obtain the Mahalanobis distance?</div><div data-solution>We center the vector, project it onto the principal axes and divide each coordinate by its standard deviation. The Euclidean length then gives the distance.</div></div>
+  <div data-card-id="ml-bo-04" data-flashcard><div data-question>What happens to four independent Gaussian variables when we observe the fifth?</div><div data-solution>Their means and covariance stay unchanged. Only the observed variable becomes known exactly in a noise-free observation.</div></div>
+  <div data-card-id="ml-bo-05" data-flashcard><div data-question>What defines a Gaussian process?</div><div data-solution>Every finite collection of function values is jointly Gaussian. A mean function and a covariance kernel specify these distributions.</div></div>
+  <div data-card-id="ml-bo-06" data-flashcard><div data-question>How does a shorter length scale affect a prediction?</div><div data-solution>Correlation decays faster with separation. An observation influences a smaller neighborhood.</div></div>
+  <div data-card-id="ml-bo-07" data-flashcard><div data-question>Why can exact Gaussian process regression become expensive?</div><div data-solution>A dense covariance matrix needs quadratic storage. A fresh Cholesky factorization takes cubic work in the sample count.</div></div>
+  <div data-card-id="ml-bo-08" data-flashcard><div data-question>What uncertainty can additional observations reduce?</div><div data-solution>They can reduce epistemic uncertainty about the function. Random variability in an individual new measurement can remain.</div></div>
+  <div data-card-id="ml-bo-09" data-flashcard><div data-question>Which two quantities describe the cylinder forcing?</div><div data-solution>The peak wall speed divided by the mean inlet speed and the forcing frequency times the diameter divided by the mean inlet speed.</div></div>
+  <div data-card-id="ml-bo-10" data-flashcard><div data-question>Why does the cost include a lift range?</div><div data-solution>Large positive and negative forces can cancel in the mean. The peak-to-peak range still detects these fluctuations.</div></div>
+  <div data-card-id="ml-bo-11" data-flashcard><div data-question>How does one kernel handle two inputs?</div><div data-solution>We divide each coordinate difference by its own length scale and add the two squared ratios in the Gaussian kernel.</div></div>
+  <div data-card-id="ml-bo-12" data-flashcard><div data-question>Why can PI and EI prefer different candidates?</div><div data-solution>PI counts the chance of beating the threshold. EI also accounts for the size of each possible gain.</div></div>
+  <div data-card-id="ml-bo-13" data-flashcard><div data-question>How does increasing kappa change the lower confidence bound?</div><div data-solution>It lowers the bound more at uncertain settings. Minimizing the bound therefore encourages exploration.</div></div>
+  <div data-card-id="ml-bo-14" data-flashcard><div data-question>Why can BoTorch use gradients when the flow solver supplies none?</div><div data-solution>BoTorch differentiates the acquisition function built from the surrogate. The flow solver only supplies the cost.</div></div>
+  <div data-card-id="ml-bo-15" data-flashcard><div data-question>Why is one proposal enough to specify two control parameters?</div><div data-solution>Each proposal is a vector containing both amplitude and frequency. One simulation evaluates the pair.</div></div>
+  <div data-card-id="ml-bo-16" data-flashcard><div data-question>Did the best of 20 trials establish the global minimum?</div><div data-solution>No. The second random example outside the search had a slightly lower cost over the same evaluation window.</div></div>
+</section>
+</div></div>
+<script src="public/libs/reveal/6.0.2/reveal.js"></script>
+<script src="public/libs/reveal/6.0.2/plugin/notes.js"></script>
+<script src="public/libs/reveal/6.0.2/plugin/math.js"></script>
+<script src="plugin/ink/v0.3.9/ink.js"></script>
+<script src="plugin/flashcards/v0.1.2/flashcards.js"></script>
+<script src="public/ml-bo-runtime.js"></script>
+
+<script data-rwe-runtime src="editor-assets/rwe-655f8fe933e4.js"></script></body>
+</html>
